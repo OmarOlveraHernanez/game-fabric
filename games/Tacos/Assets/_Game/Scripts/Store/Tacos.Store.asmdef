@@ -1,0 +1,15 @@
+{
+    "name": "Tacos.Store",
+    "rootNamespace": "Tacos.Store",
+    "references": [
+        "Tacos",
+        "Unity.Purchasing",
+        "Unity.Purchasing.Stores",
+        "Unity.Services.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

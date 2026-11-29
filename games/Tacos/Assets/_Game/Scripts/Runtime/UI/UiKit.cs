@@ -104,6 +104,23 @@ namespace Tacos.UI
             return t;
         }
 
+        static float _phoneZoom = -1f;
+        /// <summary>
+        /// En celular la pantalla mide ~2.8 pulgadas de alto y todo lo que se ve bien en la tablet sale diminuto.
+        /// 1 en tablet; hasta 1.3 en celular (se usa para agrandar los mapas de mundos y misiones).
+        /// </summary>
+        public static float PhoneZoom
+        {
+            get
+            {
+                if (_phoneZoom > 0f) return _phoneZoom;
+                float shortPx = Mathf.Min(Screen.width, Screen.height), longPx = Mathf.Max(Screen.width, Screen.height);
+                float inches = Screen.dpi > 50f ? shortPx / Screen.dpi : (longPx / Mathf.Max(1f, shortPx) > 1.9f ? 2.8f : 5f);
+                _phoneZoom = Mathf.Clamp(3.9f / Mathf.Max(0.5f, inches), 1f, 1.3f);
+                return _phoneZoom;
+            }
+        }
+
         public static Canvas CreateCanvas(string name, int sortingOrder)
         {
             EnsureEventSystem();

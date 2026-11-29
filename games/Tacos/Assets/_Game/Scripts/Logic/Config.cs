@@ -61,6 +61,7 @@ namespace Tacos.Logic
         public MissionRule Rule = MissionRule.None;
         public int[] Stars;           // monedas para 1, 2 y 3 estrellas (calibradas con el bot de BalanceTests)
         public float GapMin, GapMax;  // segundos entre clientes nuevos
+        public float EmptyGap;        // >0: si el mostrador queda vacio, el siguiente cliente llega en este tiempo (misiones de inicio)
         public float LateAfter = 60f; // al final del turno los clientes tienen menos paciencia
         public float LatePatienceFactor = 0.85f;
         public PowerUp[] PowerUps = NoPowerUps;      // power-ups que se pueden cargar o agarrar en esta mision
@@ -98,14 +99,14 @@ namespace Tacos.Logic
                 Name = "Primer turno", Description = "Un cliente a la vez, pedidos cortos y pistas paso a paso.",
                 MaxCustomers = 1, Patience = 60f, MaxExtras = 1, Hints = true,
                 Intro = "¡Bienvenido a la taquería, mijo! Aquí todo se arrastra con el dedo: la carne al plato y el plato al cliente. Haz lo que te enseñe la manita.",
-                Stars = new[] { 170, 355, 520 }, GapMin = 1.5f, GapMax = 2.5f
+                Stars = new[] { 170, 360, 520 }, GapMin = 0.8f, GapMax = 1.4f, EmptyGap = 0.6f
             },
             new LevelConfig
             {
                 Name = "Llegan más", Description = "Hasta 2 clientes y pedidos con más extras.",
                 MaxCustomers = 2, Patience = 45f, MaxExtras = 2, PowerUps = P1,
                 Intro = "Atiende clientes seguidos sin equivocarte y tu racha te gana unas Cebollitas asadas: yo atiendo al cliente más desesperado. ¡Y si cae un power-up del cielo, tócalo!",
-                Stars = new[] { 155, 320, 380 }, GapMin = 3f, GapMax = 5f
+                Stars = new[] { 150, 325, 450 }, GapMin = 2f, GapMax = 3.5f, EmptyGap = 0.8f
             },
             new LevelConfig
             {

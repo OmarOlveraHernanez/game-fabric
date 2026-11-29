@@ -67,7 +67,7 @@ namespace Tacos
             bb.offsetMin = bb.offsetMax = Vector2.zero;
             _rachaFill = UiKit.Panel(barBg.transform, "Relleno", new Color32(0xFF, 0x8C, 0x28, 0xFF), true, false);
 
-            var menuBtn = UiKit.MakeButton(hud, "Menu", "II", UiKit.Panel2, UiKit.Cream, 28, ShowZone);
+            var menuBtn = UiKit.MakeButton(hud, "Menu", "II", UiKit.Panel2, UiKit.Cream, 28, OpenPause); // pausa de verdad
             BoxOf(menuBtn, 0.93f, 1f, 4f, 62f);
 
             // Salsa de la abuela activa: aviso de propina doble junto a las monedas
@@ -243,7 +243,7 @@ namespace Tacos
             {
                 _cutT = -1f;
                 _cutIn.gameObject.SetActive(false);
-                _paused = _tutorial.ShowingIntro;
+                _paused = _tutorial.ShowingIntro || _menuPaused;
             }
         }
     }

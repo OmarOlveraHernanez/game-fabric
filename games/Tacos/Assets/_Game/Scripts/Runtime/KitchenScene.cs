@@ -44,6 +44,8 @@ namespace Tacos
         readonly RectTransform _trompoHot, _trashHot, _pickupHot;
         readonly List<(Base Base, RectTransform Hot)> _stacks = new List<(Base, RectTransform)>();
         readonly BadgeView _trompoBadge;
+        readonly Image _trompoEmptyBg;
+        readonly Text _trompoEmpty;
         readonly BowlView[] _bowls;
         readonly Image _radio, _radioShadow, _ironDome, _ironGlow;
         bool _bigPots;
@@ -94,6 +96,14 @@ namespace Tacos
 
             _trompoHot = _stage.Hotspot("Trompo", TrompoArea, () => TapPot(Meat.Pastor));
             _trompoBadge = new BadgeView(this, "TrompoPorciones", TrompoBadge, 50f);
+            // Letrero del trompo cuando se acaba (antes solo el numerito, y no se notaba)
+            _trompoEmptyBg = _stage.Img("TrompoSeAcabo", UiKit.RoundedSpritePublic, new Color(0.25f, 0.04f, 0.04f, 0.92f),
+                R(TrompoArea.center.x, TrompoArea.center.y, 210, 62));
+            _trompoEmptyBg.type = Image.Type.Sliced;
+            _trompoEmptyBg.raycastTarget = false;
+            _trompoEmpty = UiKit.FillLabel(_trompoEmptyBg.transform, "", 20, new Color(1f, 0.45f, 0.38f), TextAnchor.MiddleCenter, 4f);
+            _trompoEmpty.raycastTarget = false;
+            _trompoEmptyBg.enabled = _trompoEmpty.enabled = false;
 
             // Lo que se esta cocinando en la grasa: tripitas, nopales y cebollitas (adorno, no se toca)
             foreach (var (name, x, y, w, h) in L.Garnish)
@@ -360,6 +370,23 @@ namespace Tacos
             var pastor = L.Trompo ? s.Pot(Meat.Pastor) : null;
             _trompoHot.gameObject.SetActive(pastor != null);
             _trompoBadge.Refresh(pastor, s);
+            bool tEmpty = pastor != null && pastor.Portions <= 0 && !pastor.IsRefilling, tRefill = pastor != null && pastor.IsRefilling;
+            _trompoEmptyBg.enabled = _trompoEmpty.enabled = tEmpty || tRefill;
+            if (tEmpty)
+            {
+                _trompoEmpty.text = "¡SE ACABÓ!\nToca para rellenar";
+                _trompoEmpty.color = new Color(1f, 0.45f, 0.38f);
+                _trompoEmptyBg.color = new Color(0.25f, 0.04f, 0.04f, 0.92f);
+                float b = 1f + 0.07f * Mathf.Sin(Time.unscaledTime * 7f);
+                _trompoEmptyBg.rectTransform.localScale = new Vector3(b, b, 1f);
+            }
+            else if (tRefill)
+            {
+                _trompoEmpty.text = "Rellenando… " + Mathf.CeilToInt(pastor.Refill);
+                _trompoEmpty.color = UiKit.Maiz;
+                _trompoEmptyBg.color = new Color(0.08f, 0.05f, 0.06f, 0.8f);
+                _trompoEmptyBg.rectTransform.localScale = Vector3.one;
+            }
             foreach (var b in _bowls) b.Refresh(s);
 
             bool anyHot = false;
