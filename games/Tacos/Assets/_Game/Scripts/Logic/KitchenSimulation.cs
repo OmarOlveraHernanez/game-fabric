@@ -222,6 +222,7 @@ namespace Tacos.Logic
                 {
                     if (c.Kind == CustomerKind.Jefe) BossFailed = true;
                     Customers[i] = null;
+                    CounterFreed();
                     Failed++;
                     CustomerLeft?.Invoke(i);
                     BreakStreak();
@@ -264,6 +265,13 @@ namespace Tacos.Logic
                 IsFinished = true;
                 Finished?.Invoke();
             }
+        }
+
+        /// <summary>Se fue un cliente: el siguiente no tarda mas que GapMin; y si el mostrador quedo vacio y la mision lo pide (EmptyGap), llega casi de inmediato.</summary>
+        void CounterFreed()
+        {
+            _spawnTimer = Math.Min(_spawnTimer, Level.GapMin);
+            if (Level.EmptyGap > 0f && Array.TrueForAll(Customers, c => c == null)) _spawnTimer = Math.Min(_spawnTimer, Level.EmptyGap);
         }
 
         float NextGap() => Level.GapMin + (float)_rng.NextDouble() * (Level.GapMax - Level.GapMin);
@@ -518,7 +526,7 @@ namespace Tacos.Logic
                 return CommandResult.WrongOrder;
             }
             Customers[slot] = null; // con el taco equivocado se va (el critico tambien)
-            _spawnTimer = Math.Min(_spawnTimer, Level.GapMin);
+            CounterFreed();
             Failed++;
             OrderWrong?.Invoke(slot);
             BreakStreak();
@@ -539,7 +547,7 @@ namespace Tacos.Logic
             if (last)
             {
                 Customers[slot] = null;
-                _spawnTimer = Math.Min(_spawnTimer, Level.GapMin);
+                CounterFreed();
             }
             Streak++;
             BestStreak = Math.Max(BestStreak, Streak);

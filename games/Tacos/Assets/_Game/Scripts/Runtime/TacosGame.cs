@@ -26,7 +26,7 @@ namespace Tacos
         /// MODO PRUEBA: todos los mundos y misiones abiertos para probar en la tablet.
         /// ¡PONER EN false ANTES DE PUBLICAR! (pendiente en claude/mundos-puestos.md, "Antes de publicar")
         /// </summary>
-        public static readonly bool TodoAbierto = true;
+        public static readonly bool TodoAbierto = false; // modo prueba apagado para la prueba final (22 nov. 2026)
 
         /// <summary>La mision (de este mundo) se puede jugar.</summary>
         bool Unlocked(int mission) => TodoAbierto || P.IsUnlocked(G(mission));
@@ -90,6 +90,7 @@ namespace Tacos
 
             var canvas = UiKit.CreateCanvas("TacosCanvas", 10);
             canvas.transform.SetParent(transform, false);
+            _scaler = canvas.GetComponent<CanvasScaler>();
             UiKit.Stretch((RectTransform)UiKit.Panel(canvas.transform, "Fondo", UiKit.Night, false, false).transform);
             _snd = new TacosSounds();
             UiKit.StarOverride = TacosArt.Get("ui_estrella");
@@ -102,6 +103,7 @@ namespace Tacos
             BuildZone();
             _zoneBuiltFor = _playWorld;
             BuildShop();
+            BuildCookSelect();
             BuildEnd();
             ShowWorld();
             InitMonetization();
@@ -155,6 +157,7 @@ namespace Tacos
             _toastPanel = toast.gameObject;
             _toast = UiKit.FillLabel(toast.transform, "", 30, UiKit.Cream, TextAnchor.MiddleCenter, 10f);
             _toastPanel.SetActive(false);
+            BuildPauseMenu();
 
             BuildCutIn();
             _tutorial = new TutorialOverlay(_game, _scene);
@@ -162,12 +165,18 @@ namespace Tacos
 
         // =============== flujo ===============
 
+        CanvasScaler _scaler;
+
         void ShowScreen(RectTransform screen)
         {
+            // En celular los mapas (mundos y misiones) se agrandan; la cocina y la tienda quedan igual
+            float zoom = screen == _world || screen == _zone ? UiKit.PhoneZoom : 1f;
+            if (_scaler != null) _scaler.referenceResolution = new Vector2(1920f, 1080f / zoom);
             _world.gameObject.SetActive(screen == _world);
             _zone.gameObject.SetActive(screen == _zone);
             _shop.gameObject.SetActive(screen == _shop);
             _game.gameObject.SetActive(screen == _game);
+            if (_cooks != null) _cooks.gameObject.SetActive(screen == _cooks);
             _end.gameObject.SetActive(false);
         }
 
@@ -298,6 +307,7 @@ namespace Tacos
             _toastTime = 0f;
             _toastPanel.SetActive(false);
             _paused = false;
+            if (_pauseMenu != null && _pauseMenu.activeSelf) { _pauseMenu.SetActive(false); _menuPaused = false; AudioListener.pause = false; }
             int m = G(_mission);
             _tutorial.Begin(_sim, _mission, !_data.intros[m], !_data.guided[m],
                 () => { _paused = false; _data.intros[m] = true; _saveFile.Save(_data); },
@@ -418,10 +428,11 @@ namespace Tacos
         {
             _scene.Layout();
             LayoutMaps();
+            AnimateCooks();
             var kb = Keyboard.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (_game.gameObject.activeSelf || _shop.gameObject.activeSelf) ShowZone();
+                if (_game.gameObject.activeSelf || _shop.gameObject.activeSelf || (_cooks != null && _cooks.gameObject.activeSelf)) ShowZone();
                 else if (_zone.gameObject.activeSelf) ShowWorld();
             }
             AnimateMaps();
@@ -441,7 +452,7 @@ namespace Tacos
 
         void OnApplicationPause(bool paused)
         {
-            if (paused && _sim != null && !_sim.IsFinished) ShowZone(); // el turno no corre en segundo plano
+            if (paused && _sim != null && !_sim.IsFinished && _game.gameObject.activeSelf) OpenPause(); // al volver, la mision sigue en pausa
         }
 
         void Refresh()

@@ -84,6 +84,16 @@ namespace Tacos
             }
         };
         Vector2[] MissionSpots => WorldSpots[Mathf.Min(_playWorld, WorldSpots.Length - 1)];
+
+        /// <summary>Que tanto se agrandan los azulejos en celular, sin que se encimen los que estan mas juntos.</summary>
+        float TileZoom()
+        {
+            var spots = MissionSpots;
+            float min = float.MaxValue;
+            for (int i = 0; i < spots.Length; i++)
+                for (int j = i + 1; j < spots.Length; j++) min = Mathf.Min(min, Vector2.Distance(spots[i], spots[j]));
+            return Mathf.Clamp(Mathf.Min(UiKit.PhoneZoom, min / 92f), 1f, 1.15f); // mas grande se encimaban con las estrellas
+        }
         int _zoneBuiltFor = -1;
         readonly List<Image> _nodeDisc = new List<Image>(), _nodeGlow = new List<Image>();
         readonly List<Text> _nodeNum = new List<Text>();
@@ -95,6 +105,7 @@ namespace Tacos
         readonly Text[] _cardGoals = new Text[3];
         readonly List<Image> _cardMeats = new List<Image>(), _cardPowers = new List<Image>();
         readonly List<Button> _cardTaqueros = new List<Button>();
+        Image _cardCookFace;
 
         static readonly Color Gold = new Color32(0xFF, 0xC5, 0x3D, 0xFF);
         static readonly Color LockedColor = new Color32(0x46, 0x3E, 0x5C, 0xFF);
@@ -104,7 +115,7 @@ namespace Tacos
         void BuildWorld()
         {
             _world = UiKit.Stretch(UiKit.NewRect("MapaZonas", _root));
-            _worldStage = new Stage(_world, "Cielo", TacosArt.Get("cielo_mapa"), 1536, 864, Stage.Fit.Cover);
+            _worldStage = new Stage(_world, "Cielo", TacosArt.Get("cielo_mapa"), 1536, 864, Stage.Fit.Cover) { Bleed = true };
 
             // Area que se arrastra (todo el cielo) con la tira de islas adentro
             var view = UiKit.Stretch(UiKit.NewRect("Mundos", _world));
@@ -261,45 +272,48 @@ namespace Tacos
             _zone = UiKit.Stretch(UiKit.NewRect("CalleMisiones", _root));
             _zoneStage = new Stage(_zone, "Calle", TacosArt.Get(StreetArt[Mathf.Min(_playWorld, StreetArt.Length - 1)]), 1536, 864, Stage.Fit.Cover);
             var st = _zoneStage;
+            st.LimitVerticalCrop(0.04f); // en celular se ve toda la calle (de la 1 a la 12)
+            st.Bleed = true;              // y sin franja negra del lado del notch
 
             // Caminito de puntos entre misiones
             for (int i = 0; i < MissionSpots.Length - 1; i++)
-                for (int k = 1; k < 5; k++)
+                for (int d = 1; d < 5; d++)
                 {
-                    var p = Vector2.Lerp(MissionSpots[i], MissionSpots[i + 1], k / 5f);
-                    st.Img($"Punto {i}.{k}", UiKit.CircleSprite, new Color(1f, 0.85f, 0.4f, 0.8f), Stage.R(p.x, p.y, 10, 10));
+                    var p = Vector2.Lerp(MissionSpots[i], MissionSpots[i + 1], d / 5f);
+                    st.Img($"Punto {i}.{d}", UiKit.CircleSprite, new Color(1f, 0.85f, 0.4f, 0.8f), Stage.R(p.x, p.y, 10, 10));
                 }
 
             _nodeTaquero = st.Pic("TaqueroMapa", null, Stage.R(0, 0, 10, 10));
+            float k = TileZoom();
             for (int i = 0; i < MissionSpots.Length; i++)
             {
                 int m = i;
                 var c = MissionSpots[i];
-                _nodeGlow.Add(st.Img("Brillo " + i, UiKit.GlowSprite, new Color(1f, 0.85f, 0.4f, 0.9f), Stage.R(c.x, c.y, 125, 125)));
+                _nodeGlow.Add(st.Img("Brillo " + i, UiKit.GlowSprite, new Color(1f, 0.85f, 0.4f, 0.9f), Stage.R(c.x, c.y, 125 * k, 125 * k)));
                 // Azulejo de talavera (antes un circulo amarillo liso); si falta el dibujo, el circulo de siempre
                 Image disc;
                 if (TacosArt.Get("ui_mision") != null)
                 {
-                    disc = st.Pic("Mision " + i, TacosArt.Get("ui_mision"), Stage.R(c.x, c.y, 74, 74));
+                    disc = st.Pic("Mision " + i, TacosArt.Get("ui_mision"), Stage.R(c.x, c.y, 74 * k, 74 * k));
                     disc.preserveAspect = true;
                 }
                 else
                 {
-                    disc = st.Img("Mision " + i, UiKit.CircleSprite, Gold, Stage.R(c.x, c.y, 70, 70));
+                    disc = st.Img("Mision " + i, UiKit.CircleSprite, Gold, Stage.R(c.x, c.y, 70 * k, 70 * k));
                     var o = disc.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.16f, 0.08f, 0.04f); o.effectDistance = new Vector2(4f, -4f);
                 }
                 _nodeDisc.Add(disc);
-                _nodeNum.Add(st.Label((i + 1).ToString(), TacosArt.Get("ui_mision") != null ? 24 : 30, UiKit.Ink, Stage.R(c.x, c.y - 1, 70, 70))); // azulejo mas chico: numero mas chico
+                _nodeNum.Add(st.Label((i + 1).ToString(), TacosArt.Get("ui_mision") != null ? 24 : 30, UiKit.Ink, Stage.R(c.x, c.y - 1, 70 * k, 70 * k))); // azulejo mas chico: numero mas chico
                 _nodeNum[i].GetComponents<Outline>()[0].enabled = false;
                 _nodeNum[i].GetComponents<Outline>()[1].enabled = false;
                 var stars = new Image[3];
                 for (int s = 0; s < 3; s++)
                 {
                     stars[s] = UiKit.Star(st.Root, "Estrella " + i + "." + s);
-                    st.Place(stars[s].rectTransform, Stage.R(c.x - 28 + s * 28, c.y + 46 - (s == 1 ? 5 : 0), 28, 28));
+                    st.Place(stars[s].rectTransform, Stage.R(c.x + (s - 1) * 26, c.y + 46 * k - (s == 1 ? 5 : 0), 26, 26));
                 }
                 _nodeStars.Add(stars);
-                st.Hotspot("TocarMision " + i, Stage.R(c.x, c.y, 96, 96), () => SelectMission(m));
+                st.Hotspot("TocarMision " + i, Stage.R(c.x, c.y, 96 * k, 96 * k), () => SelectMission(m));
             }
 
             // Encabezado
@@ -356,19 +370,15 @@ namespace Tacos
                 _cardPowers.Add(p);
             }
 
-            var cooks = TaqueroDef.For(Missions[0].Stall); // cada puesto con sus cocineros
-            for (int i = 0; i < cooks.Length; i++)
-            {
-                var taq = cooks[i];
-                var b = UiKit.MakeButton(t, "Taquero " + taq.Id, null, UiKit.Panel2, UiKit.Cream, 20, () => { _taq = taq; RefreshZone(); });
-                UiKit.TopLeft((RectTransform)b.transform, 24f + i * 106f, 244f, 96f, 116f);
-                var face = UiKit.Picture(b.transform, "Retrato", TacosArt.Taquero(taq.Id, TacosArt.Pose.Quieto));
-                var fr = face.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one;
-                fr.offsetMin = new Vector2(4f, 4f); fr.offsetMax = new Vector2(-4f, -4f);
-                _cardTaqueros.Add(b);
-            }
-            _cardPerk = UiKit.Label(t, "", 18, UiKit.Muted, TextAnchor.UpperLeft);
-            UiKit.TopLeft(_cardPerk.rectTransform, 350f, 238f, 270f, 50f);
+            // El cocinero se escoge en su propia pantalla (ShowCookSelect); aqui solo se ve quien va
+            var cookBtn = UiKit.MakeButton(t, "TuCocinero", null, UiKit.Panel2, UiKit.Cream, 20, ShowCookSelect);
+            UiKit.TopLeft((RectTransform)cookBtn.transform, 24f, 244f, 96f, 116f);
+            _cardCookFace = UiKit.Picture(cookBtn.transform, "Retrato", null);
+            var fr = _cardCookFace.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one;
+            fr.offsetMin = new Vector2(4f, 4f); fr.offsetMax = new Vector2(-4f, -4f);
+            UiKit.Highlight(cookBtn, UiKit.Turq, true);
+            _cardPerk = UiKit.Label(t, "", 20, UiKit.Cream, TextAnchor.MiddleLeft);
+            UiKit.TopLeft(_cardPerk.rectTransform, 132f, 248f, 210f, 108f);
             var how = UiKit.MakeButton(t, "ComoSeJuega", "¿Cómo se juega?", UiKit.Panel2, UiKit.Turq, 18, () =>
             {
                 _data.intros[G(0)] = false; _data.guided[G(0)] = false; // repite el tutorial de la mision 1 del mundo
@@ -379,7 +389,7 @@ namespace Tacos
             // cada puesto con su grito (la calle se arma de nuevo al cambiar de mundo)
             var stall = Missions[0].Stall;
             string grito = new[] { "¡A TAQUEAR!", "¡A GARNACHEAR!", "¡A ELOTEAR!", "¡A POZOLEAR!", "¡A TAMALEAR!", "¡A LA FERIA!" }[(int)stall];
-            var go = UiKit.MakeButton(t, "ATaquear", grito, UiKit.Chile, Color.white, 30, StartTurn);
+            var go = UiKit.MakeButton(t, "ATaquear", grito, UiKit.Chile, Color.white, 30, ShowCookSelect);
             UiKit.TopLeft((RectTransform)go.transform, 350f, 292f, 266f, 70f);
             BuildPowerUpOffer();
         }
@@ -429,7 +439,7 @@ namespace Tacos
             _lastMissionTap = Time.unscaledTime;
             _mission = m;
             RefreshZone();
-            if (twice) { _lastMissionTap = -10f; StartTurn(); }
+            if (twice) { _lastMissionTap = -10f; ShowCookSelect(); }
         }
 
         void WorldMessage(string text)
@@ -493,9 +503,10 @@ namespace Tacos
             _nodeTaquero.sprite = TacosArt.Taquero(_taq.Id, TacosArt.Pose.Festeja);
             _nodeTaquero.enabled = _nodeTaquero.sprite != null;
             // Parado arriba de su mision; en las de hasta arriba no cabia y desaparecia: ahi se para a un lado
-            float tx = c.x, ty = c.y - 110f;
-            if (ty - 80f < 12f) { ty = Mathf.Max(92f, c.y - 20f); tx = c.x > 1300f ? c.x - 120f : c.x + 120f; }
-            _zoneStage.Place(_nodeTaquero.rectTransform, Stage.R(tx, ty, 120, 160));
+            float k = TileZoom();
+            float tx = c.x, ty = c.y - 110f * k;
+            if (ty - 80f * k < 12f) { ty = Mathf.Max(92f * k, c.y - 20f); tx = c.x > 1300f ? c.x - 120f * k : c.x + 120f * k; }
+            _zoneStage.Place(_nodeTaquero.rectTransform, Stage.R(tx, ty, 120 * k, 160 * k));
 
             var lvl = Missions[_mission];
             _cardName.text = $"{_mission + 1}. {lvl.Name}";
@@ -515,9 +526,12 @@ namespace Tacos
                 _cardPowers[i].sprite = i < lvl.PowerUps.Length ? TacosArt.PowerUp(lvl.PowerUps[i]) : null;
                 _cardPowers[i].enabled = _cardPowers[i].sprite != null;
             }
-            for (int i = 0; i < _cardTaqueros.Count; i++)
-                UiKit.Highlight(_cardTaqueros[i], UiKit.Turq, TaqueroDef.For(Missions[0].Stall)[i] == _taq);
-            _cardPerk.text = $"{_taq.Name}: {_taq.Perk}";
+            if (_cardCookFace != null)
+            {
+                _cardCookFace.sprite = TacosArt.Taquero(_taq.Id, TacosArt.Pose.Quieto);
+                _cardCookFace.enabled = _cardCookFace.sprite != null;
+            }
+            _cardPerk.text = $"{_taq.Name}\n<size=16>Toca para cambiar de cocinero</size>";
         }
 
         void LayoutMaps()
@@ -529,7 +543,8 @@ namespace Tacos
                 // se veia negro a la derecha): ahora se agranda un poco y el recorrido nunca pasa de su orilla.
                 var sky = _worldStage.Root;
                 sky.sizeDelta *= 1.18f;
-                float room = Mathf.Max(0f, sky.sizeDelta.x - ((RectTransform)sky.parent).rect.width);
+                float viewW = Stage.CanvasArea((RectTransform)sky.parent, out var full, out _) ? full.x : ((RectTransform)sky.parent).rect.width;
+                float room = Mathf.Max(0f, sky.sizeDelta.x - viewW);
                 float k = Mathf.Clamp01(_worldScroll / Mathf.Max(1f, (Zones.Length - 1) * ZoneGap));
                 sky.anchoredPosition += new Vector2((0.5f - k) * room, 0f);
             }
@@ -578,7 +593,10 @@ namespace Tacos
             {
                 float dt = Time.unscaledDeltaTime;
                 if (!_swipe.Dragging) _worldScroll = Mathf.Lerp(_worldScroll, _worldIndex * ZoneGap, 1f - Mathf.Exp(-10f * dt));
-                _strip.anchoredPosition = new Vector2(-_worldScroll, 0f);
+                // En celular (lienzo mas bajito) la isla y su letrero no cabian: se encoge la tira lo justo
+                float fitH = Mathf.Min(1f, (((RectTransform)_strip.parent).rect.height * 0.5f - 8f) / 440f);
+                _strip.localScale = new Vector3(fitH, fitH, 1f);
+                _strip.anchoredPosition = new Vector2(-_worldScroll * fitH, 0f);
                 for (int z = 0; z < _islands.Count; z++)
                 {
                     float dist = Mathf.Abs(z * ZoneGap - _worldScroll) / ZoneGap;

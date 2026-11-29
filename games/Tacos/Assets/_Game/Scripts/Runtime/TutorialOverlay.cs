@@ -31,6 +31,24 @@ namespace Tacos
 
         public bool ShowingIntro { get; private set; }
 
+        const float BubbleW = 760f;
+
+        /// <summary>
+        /// Pone el texto y agranda el globo para que quepa completo (antes media en 190 de alto y las
+        /// explicaciones largas del Tio se cortaban a media frase).
+        /// </summary>
+        void SetText(string text)
+        {
+            _text.text = text ?? "";
+            bool ok = _okButton != null && _okButton.gameObject.activeSelf;
+            float bottom = ok ? 84f : 22f;
+            var trt = _text.rectTransform;
+            trt.offsetMin = new Vector2(28f, bottom);
+            var settings = _text.GetGenerationSettings(new Vector2(BubbleW - 56f, 0f));
+            float h = _text.cachedTextGeneratorForLayout.GetPreferredHeight(_text.text, settings) / _text.pixelsPerUnit;
+            _bubble.rectTransform.sizeDelta = new Vector2(BubbleW, Mathf.Max(ok ? 170f : 110f, h + bottom + 26f));
+        }
+
         public TutorialOverlay(RectTransform game, KitchenScene scene)
         {
             _scene = scene;
@@ -50,10 +68,10 @@ namespace Tacos
             _tio.rectTransform.pivot = new Vector2(0.5f, 0f);
             _tio.rectTransform.sizeDelta = new Vector2(300f, 420f);
             _bubble = UiKit.Panel(_root, "Globo", new Color(1f, 0.98f, 0.94f, 0.98f), true, false);
-            _bubble.rectTransform.sizeDelta = new Vector2(640f, 190f);
+            _bubble.rectTransform.sizeDelta = new Vector2(BubbleW, 190f);
             _text = UiKit.Label(_bubble.transform, "", 28, UiKit.Ink, TextAnchor.UpperLeft);
             var trt = UiKit.Stretch(_text.rectTransform); trt.offsetMin = new Vector2(28f, 70f); trt.offsetMax = new Vector2(-28f, -20f);
-            _text.verticalOverflow = VerticalWrapMode.Truncate;
+            _text.verticalOverflow = VerticalWrapMode.Overflow; // el globo crece con el texto (antes se cortaba)
             _okButton = UiKit.MakeButton(_bubble.transform, "Va", "¡Va!", UiKit.Chile, Color.white, 30, CloseIntro);
             var ob = (RectTransform)_okButton.transform;
             ob.anchorMin = ob.anchorMax = ob.pivot = new Vector2(1f, 0f);
@@ -90,7 +108,7 @@ namespace Tacos
             _guide.gameObject.SetActive(false);
             _introVeil.enabled = true;
             _okButton.gameObject.SetActive(true);
-            _text.text = text;
+            SetText(text);
             PlaceTio(false, true);
         }
 
@@ -131,7 +149,7 @@ namespace Tacos
                 _guided = false;
                 s.PausePatience = false;
                 _guide.gameObject.SetActive(false);
-                _text.text = "¡Ya le agarraste, mijo! Ahora tú solo. Fíjate en el globito de cada cliente.";
+                SetText("¡Ya le agarraste, mijo! Ahora tú solo. Fíjate en el globito de cada cliente.");
                 _doneMessage = 2.8f;
                 _onGuideDone?.Invoke();
                 return;
@@ -139,7 +157,7 @@ namespace Tacos
 
             _guide.gameObject.SetActive(true);
             var target = hint.HasValue ? _scene.HintTarget(hint.Value) : null;
-            _text.text = hintText ?? "";
+            if (_text.text != (hintText ?? "")) SetText(hintText);
             if (target == null || !target.gameObject.activeInHierarchy)
             {
                 // Esperando (cliente, carne o tortilla): sin hueco y sin bloquear

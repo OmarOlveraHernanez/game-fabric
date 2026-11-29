@@ -36,6 +36,10 @@ namespace Tacos.Ads
         public bool NoInterstitial { get; set; }
         public bool IsShowing { get; private set; }
         public string Status { get; private set; } = "sin iniciar";
+        /// <summary>Ultimo error al cargar (para el diagnostico escondido de la pausa).</summary>
+        public string LastError { get; private set; } = "";
+        /// <summary>Resumen corto: estado, que hay cargado, modo prueba/real y ultimo error.</summary>
+        public string Diagnostico => $"Anuncios: {Status} | x2:{(_x2 != null ? "si" : "no")} power:{(_power != null ? "si" : "no")} inter:{(_interstitial != null ? "si" : "no")} | {(UseTestAds ? "PRUEBA" : "REAL")}" + (LastError.Length > 0 ? "\n" + LastError : "");
 
         static float RetryDelay(int fails) => Mathf.Min(60f, 5f * Mathf.Pow(2f, Mathf.Max(0, fails - 1)));
 
@@ -48,6 +52,7 @@ namespace Tacos.Ads
                 if (updateError != null)
                 {
                     Debug.LogWarning($"[Ads] Consentimiento: {updateError.Message}");
+                    LastError = $"consentimiento: {updateError.Message}";
                     StartAds();
                     return;
                 }
@@ -116,6 +121,7 @@ namespace Tacos.Ads
                 {
                     int fails = slot == RewardedSlot.MonedasX2 ? ++_failsX2 : ++_failsPower;
                     Debug.LogWarning($"[Ads] No cargo video {slot} (intento {fails}): {error?.GetMessage()}");
+                    LastError = $"video {slot}: {error?.GetMessage()}";
                     MainThread.RunAfter(RetryDelay(fails), () => LoadRewarded(slot));
                     return;
                 }
@@ -159,6 +165,7 @@ namespace Tacos.Ads
                 {
                     _failsInterstitial++;
                     Debug.LogWarning($"[Ads] No cargo intersticial (intento {_failsInterstitial}): {error?.GetMessage()}");
+                    LastError = $"intersticial: {error?.GetMessage()}";
                     MainThread.RunAfter(RetryDelay(_failsInterstitial), LoadInterstitial);
                     return;
                 }
